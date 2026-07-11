@@ -73,12 +73,6 @@ def get_current_price_KOSPI(div_code="J",sym_code="122630"):
     res = requests.get(URL, headers=headers, params=params)
     return float(res.json()['output']['stck_prpr'])
 
-def sell_KOSPI():
-    return
-
-def buy_KOSPI(div_code="ETF",sym_code="122630"):
-    return
-
 def get_current_price(market="NAS", code="AAPL"):
     """현재가 조회"""
     PATH = "uapi/overseas-price/v1/quotations/price"
@@ -257,7 +251,7 @@ def inquire_daily_ccld(code="005930",start_date="",end_date=""):
                "authorization": f"Bearer {ACCESS_TOKEN}",
                "appKey": APP_KEY,
                "appSecret": APP_SECRET,
-               "tr_id": "VTTC8001R"}
+               "tr_id": "VTTC0081R"}
 
     res = requests.get(URL, headers=headers, params=params)
     print(res.json())
@@ -517,6 +511,7 @@ try:
     # 7. if order 
     # 8. repeat order 
     KOSPI_LEV_CODE="123320"
+    TIGER_DIV_CODE="0104N0"
     with open('../history.yaml', encoding='UTF-8') as f:
         _history = yaml.load(f, Loader=yaml.FullLoader)
     t_now_korea = datetime.datetime.now() # 한국 기준 현재 시간
@@ -537,9 +532,15 @@ try:
             yaml.dump(_history,f)
         prev_time=str(t_now_korea)[:19]
 
-    cur_price=get_current_price_KOSPI("J",KOSPI_LEV_CODE)
+    cur_price=get_current_price_KOSPI("J",TIGER_DIV_CODE)
     stock_dict_KOSPI=get_stock_balance_KOSPI() # 보유 주식 조회
-    
+    inquire_daily_ccld(TIGER_DIV_CODE,str(t_now_korea.year)+str(t_now_korea.month).zfill(2)+str(t_now_korea.day).zfill(2),str(t_now_korea.year)+str(t_now_korea.month).zfill(2)+str(t_now_korea.day).zfill(2))
+    buy_KOSPI(TIGER_DIV_CODE,str(10),str(25000))
+    while True:
+        inquire_daily_ccld(TIGER_DIV_CODE,str(t_now_korea.year)+str(t_now_korea.month).zfill(2)+str(t_now_korea.day).zfill(2),str(t_now_korea.year)+str(t_now_korea.month).zfill(2)+str(t_now_korea.day).zfill(2))
+        time.sleep(10)
+
+
     data=pd.read_excel('../DemonAvatar.xlsx')
     stock_count=0
     for i in range(len(data)):
