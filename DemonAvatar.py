@@ -10,6 +10,7 @@ import os.path
 import pandas as pd
 import math
 import openpyxl
+import gspread
 from dotenv import load_dotenv
 import os
 load_dotenv()
@@ -498,6 +499,13 @@ def 수정(price):
         new_price=floor1*10
     return new_price
     
+
+def LogToGoogleSpreadSheet(sheetName, sheetTab, logData):
+    """구글 스프레드시트 마지막 행에 로그를 추가"""
+    gc = gspread.service_account()
+    doc = gc.open(sheetName)
+    ws = doc.worksheet(sheetTab)
+    ws.append_row([logData])
 
 # 자동매매 시작
 try:
