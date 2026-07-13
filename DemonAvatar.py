@@ -503,8 +503,14 @@ def 수정(price):
 def LogToGoogleSpreadSheet(sheetName, sheetTab, logData):
     """구글 스프레드시트 마지막 행에 로그를 추가"""
     gc = gspread.service_account(filename='../service_account.json')
-    doc = gc.open(sheetName)
-    ws = doc.worksheet(sheetTab)
+    try:
+        doc = gc.open(sheetName)
+    except gspread.exceptions.SpreadsheetNotFound:
+        doc = gc.create(sheetName)
+    try:
+        ws = doc.worksheet(sheetTab)
+    except gspread.exceptions.WorksheetNotFound:
+        ws = doc.add_worksheet(title=sheetTab, rows=100, cols=10)
     ws.append_row([logData])
 
 # 자동매매 시작
