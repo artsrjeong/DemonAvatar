@@ -549,7 +549,7 @@ def GetBuyPosition(ws, col):
         # 3. 2행부터 마지막 행까지 지정한 col 열을 타겟으로 검사 (col은 1부터 시작하므로 리스트용으로 -1)
         col_idx = col - 1
 
-        for row in range(2, max_row + 1):
+        for row in range(1, max_row + 1):
             current_color = (1, 1, 1) # 기본값 흰색
             
             try:
