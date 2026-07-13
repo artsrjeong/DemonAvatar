@@ -502,13 +502,14 @@ def 수정(price):
 
 def LogToGoogleSpreadSheet(sheetName, sheetTab, logData):
     """구글 스프레드시트 마지막 행에 로그를 추가"""
-    gc = gspread.service_account()
+    gc = gspread.service_account(filename='../service_account.json')
     doc = gc.open(sheetName)
     ws = doc.worksheet(sheetTab)
     ws.append_row([logData])
 
 # 자동매매 시작
 try:
+    LogToGoogleSpreadSheet("DemonAvatar", "Log", "자동매매 시작")
     # 1. retrieve last time to get ACCESS_TOKEN from config.yaml
     # 2. if 10 hours elapsed since last ACCESS_TOKEN retrieval time, get new ACCESS_TOKEN
     #    else reuse previous ACCESS_TOKEN
