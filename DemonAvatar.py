@@ -498,24 +498,106 @@ def 수정(price):
     else:
         new_price=floor1*10
     return new_price
-    
 
-def LogToGoogleSpreadSheet(sheetName, sheetTab, logData):
-    """구글 스프레드시트 마지막 행에 로그를 추가"""
-    gc = gspread.service_account(filename='../service_account.json')
+import gspread
+
+def InitializeSheet(sheetName, sheetTab):
+    """프로그램 시작 시 딱 한 번만 호출하여 워크시트 객체를 리턴하는 함수"""
     try:
+        print("구글 스프레드시트 연결 중...")
+        gc = gspread.service_account(filename='../service_account.json')
         doc = gc.open(sheetName)
-    except gspread.exceptions.SpreadsheetNotFound:
-        doc = gc.create(sheetName)
-    try:
         ws = doc.worksheet(sheetTab)
-    except gspread.exceptions.WorksheetNotFound:
-        ws = doc.add_worksheet(title=sheetTab, rows=100, cols=10)
+        print("연결 성공!")
+        return ws
+    except Exception as e:
+        print(f"[Sheet Initialization Error] {e}")
+        return None
+
+def GetBuyPosition(ws, col):
+    """지정한 col(열)에서 배경색이 없는 기본 흰색(1, 1, 1)인 첫 행을 완벽하게 탐색"""
+    if ws is None:
+        print("오류: 시트가 초기화되지 않았습니다.")
+        return 0
+        
+    try:
+        # 1. 시트의 전체 텍스트 데이터를 가져옵니다. (API 1회)
+        # 몇 행까지 데이터가 채워져 있는지 max_row를 찾기 위함입니다.
+        all_values = ws.get_all_values()
+        max_row = len(all_values)
+        
+        if max_row == 0:
+            return 1
+        if max_row < 2:
+            return 2
+
+        # 2. 💡 [핵심] 구글 API 본래 기능을 사용하여 시트 전체의 서식(Format)만 통째로 다운로드합니다. (API 1회)
+        # 내부 비공개 변수가 아니라 공식 스프레드시트 데이터 통째를 딕셔너리로 받아옵니다.
+        spreadsheet_id = ws.spreadsheet.id
+        sheet_name = ws.title
+        
+        # 구글 드라이브 v4 API 직접 호출로 서식 메타데이터 가져오기
+        res_raw = ws.spreadsheet.client.request(
+            'get',
+            f'https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}?includeGridData=true&ranges={sheet_name}'
+        )
+        res=res_raw.json()
+        # 가져온 데이터에서 실제 셀 서식 배열 추출
+        grid_data = res.get('sheets', [{}])[0].get('data', [{}])[0]
+        row_data_list = grid_data.get('rowData', [])
+
+        # 3. 2행부터 마지막 행까지 지정한 col 열을 타겟으로 검사 (col은 1부터 시작하므로 리스트용으로 -1)
+        col_idx = col - 1
+
+        for row in range(2, max_row + 1):
+            current_color = (1, 1, 1) # 기본값 흰색
+            
+            try:
+                # 해당 행의 데이터 추출
+                if (row - 1) < len(row_data_list):
+                    row_cells = row_data_list[row - 1].get('values', [])
+                    
+                    # 해당 열의 셀 추출
+                    if col_idx < len(row_cells):
+                        cell_data = row_cells[col_idx]
+                        
+                        # 구글 공식 규격대로 effectiveFormat -> backgroundColor 순서로 접근
+                        effective_format = cell_data.get('effectiveFormat', {})
+                        bg = effective_format.get('backgroundColor', {})
+                        
+                        if bg:
+                            # 구글은 색상이 지정되어 있지 않으면 해당 RGB 키를 아예 생략하므로, 없으면 1(흰색)이 아닌 0으로 잡아야 정확합니다.
+                            # (예: 완전 빨간색은 {'red': 1} 로만 오고 green, blue 키는 생략됩니다.)
+                            current_color = (bg.get('red', 0), bg.get('green', 0), bg.get('blue', 0))
+            except Exception:
+                current_color = (1, 1, 1)
+
+            # 💡 [디버깅용 로그] 현재 행과 열의 색상이 어떻게 찍히는지 터미널에서 눈으로 확인해 보세요!
+            # 색깔이 있는 셀이라면 (1, 0, 0) 처럼 1 미만의 실수나 숫자가 출력됩니다.
+            # print(f"로그 -> {row}행 {col}열의 실제 RGB: {current_color}")
+
+            # 현재 행의 지정한 열 색상이 흰색(1, 1, 1)이거나, 혹은 기본 배경색(0, 0, 0) 즉 아무것도 안 칠해진 상태라면 리턴
+            # 구글 API는 배경색을 아예 안 칠했을 때 RGB를 모두 1로 주거나 혹은 빈 값({})으로 줍니다. 
+            if current_color == (1, 1, 1) or current_color == (0, 0, 0):
+                return row
+                
+        return max_row + 1
+
+    except Exception as e:
+        print(f"[GetBuyPosition Error] {e}")
+        return 0
+                
+def LogToGoogleSpreadSheet(ws,logData):
+    """구글 스프레드시트 마지막 행에 로그를 추가"""
     ws.append_row([logData])
 
 # 자동매매 시작
 try:
-    LogToGoogleSpreadSheet("DemonAvatar", "Log", "자동매매 시작")
+    ws_log=InitializeSheet("DemonAvatar", "Log")
+    LogToGoogleSpreadSheet(ws_log, "자동매매 시작")
+    ws_T배호텔=InitializeSheet("DemonAvatar", "T배호텔")
+    buy_position = GetBuyPosition(ws_T배호텔, 2)  # A열이 1부터 시작
+
     # 1. retrieve last time to get ACCESS_TOKEN from config.yaml
     # 2. if 10 hours elapsed since last ACCESS_TOKEN retrieval time, get new ACCESS_TOKEN
     #    else reuse previous ACCESS_TOKEN
